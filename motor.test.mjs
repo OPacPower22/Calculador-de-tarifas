@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
 const codigo = html.match(/<script id="motor">([\s\S]*?)<\/script>/)[1]
-const { aCentavos, desglosar, calcularFolio, AJUSTES } = new Function(`${codigo}; return { aCentavos, desglosar, calcularFolio, AJUSTES }`)()
+const { aCentavos, desglosar, calcularFolio, desayunoFuera, AJUSTES } = new Function(`${codigo}; return { aCentavos, desglosar, calcularFolio, desayunoFuera, AJUSTES }`)()
 const hab = (monto, incluye) => ({ concepto: 'habitacion', monto, incluye })
 const nums = ({ neto, vat, isr, total }) => [neto, vat, isr, total]
 const folio = (d) => ({ llegada: '2026-12-30', noches: 3, tarifa: 100000, incluye: false, paquete: false, desayuno: 0, personas: 1, desIncluye: false, tarifas: {}, movs: [], ...d })
@@ -44,4 +44,13 @@ test('lectura de importes', () => {
   assert.equal(aCentavos('$1,500.50'), 150050)
   assert.equal(aCentavos('1.15'), 115)
   for (const malo of ['', '-5', '1,50', 'abc', '1.234']) assert.equal(aCentavos(malo), null)
+})
+test('desayuno distinto por noche, multiplicado por personas', () => {
+  const r = calcularFolio(folio({ paquete: true, desayuno: 38000, personas: 2, desayunos: { 1: 44900 } }), AJUSTES)
+  assert.deepEqual(r.filas.map((x) => x.netos.desayuno), [76000, 89800, 76000])
+  assert.deepEqual(nums(r.filas[1]), [189800, 30368, 3796, 223964])
+})
+test('aviso de desayuno fuera del rango habitual, límites incluidos', () => {
+  assert.deepEqual([37999, 38000, 44900, 44901].map((m) => desayunoFuera(m, false, AJUSTES)), [true, false, false, true])
+  assert.equal(desayunoFuera(44840, true, AJUSTES), false)
 })

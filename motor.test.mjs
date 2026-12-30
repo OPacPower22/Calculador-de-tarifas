@@ -146,3 +146,10 @@ test('por habitación: consumos de restaurante por cantidad, y la suma cuadra co
     assert.equal(habs.reduce((s, h) => s + totalHab(h, false, AJUSTES).total, 0), calcularFolio(reserva(habs, { movs }), AJUSTES).total)
   }
 })
+test('por habitación y noche: impuestos = (renta + desayuno) x 0.18', () => {
+  for (let renta = 1; renta <= 600000; renta += 11) {
+    const des = 38000 + (renta % 6901), base = renta + des
+    const r = totalHab(cuarto([[renta, 1]], { des: true, desMonto: des }), false, AJUSTES)
+    assert.deepEqual([r.neto, r.vat + r.isr, r.total], [base, Math.round((base * 18) / 100), base + Math.round((base * 18) / 100)])
+  }
+})

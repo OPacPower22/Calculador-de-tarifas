@@ -7,7 +7,7 @@ Calculadora de tarifas y folios para auditoría nocturna de hotel.
 Desde Chrome o Edge se puede instalar con el icono de la barra de direcciones y usar sin conexión. Descargar solo `index.html` sirve para la calculadora; para llevar folios usa la versión web, porque como archivo local el navegador puede no mostrar los datos guardados al recargar.
 
 - **Calculadora:** por cada habitación se indica si tiene más de una tarifa (con las noches de cada una) y si incluye desayuno. Muestra el monto por habitación, por noche y de toda la reserva.
-- **Tarifas:** se elige si ya incluyen impuestos o son antes de impuestos; la app recuerda la última elección. Las tarifas de una habitación van una tras otra.
+- **Tarifas:** se toman antes de impuestos y se les suma el 18 %. Si ya los incluyen, se puede indicar para separarlos. Las tarifas de una habitación van una tras otra.
 - **Desayuno bufet:** se cobra por persona y por noche, siempre antes de impuestos. Avisa, sin bloquear, si sale del rango de 380 a 449.
 - **Restaurante:** cada habitación admite consumos con importe antes de impuestos, cantidad y noche. Al crear el folio pasan a sus consumos.
 - **Folios:** renta, desayuno, consumos, upgrade y pagos por noche. El saldo no liquidado pasa al día siguiente. Los folios creados con formularios anteriores conservan su cálculo.

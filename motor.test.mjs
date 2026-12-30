@@ -8,23 +8,23 @@ const codigo = html.match(/<script id="motor">([\s\S]*?)<\/script>/)[1]
 const { aCentavos, desglosar, calcularFolio, desayunoFuera, AJUSTES } = new Function(`${codigo}; return { aCentavos, desglosar, calcularFolio, desayunoFuera, AJUSTES }`)()
 const hab = (monto, incluye) => ({ concepto: 'habitacion', monto, incluye })
 const nums = ({ neto, vat, isr, total }) => [neto, vat, isr, total]
-const folio = (d) => ({ llegada: '2026-12-30', noches: 3, tarifa: 100000, incluye: false, paquete: false, desayuno: 0, personas: 1, desIncluye: false, tarifas: {}, movs: [], ...d })
+const folio = (d) => ({ llegada: '2026-12-30', noches: 3, tarifa: 100000, incluye: false, paquete: false, desayuno: 0, personas: 1, tarifas: {}, movs: [], ...d })
 
 test('tarifa con impuestos incluidos', () => {
   assert.deepEqual(nums(desglosar([hab(118000, true)], AJUSTES)), [100000, 16000, 2000, 118000])
 })
-test('neto + VAT + ISR reproduce siempre la tarifa capturada', () => {
+test('neto + IVA + ISH reproduce siempre la tarifa capturada', () => {
   for (let c = 0; c < 400000; c++) {
     const r = desglosar([hab(c, true)], AJUSTES)
     assert.equal(r.neto + r.vat + r.isr, c)
-    assert.ok(Math.abs(r.isr - r.neto * 0.02) <= 1.5 && r.isr >= 0, `ISR de ${c}`)
+    assert.ok(Math.abs(r.isr - r.neto * 0.02) <= 1.5 && r.isr >= 0, `ISH de ${c}`)
   }
 })
 test('paquete: suma habitación y desayuno antes de gravar', () => {
   const r = desglosar([hab(100000, false), { concepto: 'desayuno', monto: 50000, incluye: false }], AJUSTES)
   assert.deepEqual(nums(r), [150000, 24000, 3000, 177000])
 })
-test('concepto sin ISR paga solo VAT', () => {
+test('concepto sin ISH paga solo IVA', () => {
   const aj = { ...AJUSTES, conIsr: { ...AJUSTES.conIsr, bar47: false } }
   assert.deepEqual(nums(desglosar([{ concepto: 'bar47', monto: 10000, incluye: false }], aj)), [10000, 1600, 0, 11600])
   assert.deepEqual(nums(desglosar([{ concepto: 'bar47', monto: 11600, incluye: true }], aj)), [10000, 1600, 0, 11600])
@@ -51,6 +51,21 @@ test('desayuno distinto por noche, multiplicado por personas', () => {
   assert.deepEqual(nums(r.filas[1]), [189800, 30368, 3796, 223964])
 })
 test('aviso de desayuno fuera del rango habitual, límites incluidos', () => {
-  assert.deepEqual([37999, 38000, 44900, 44901].map((m) => desayunoFuera(m, false, AJUSTES)), [true, false, false, true])
-  assert.equal(desayunoFuera(44840, true, AJUSTES), false)
+  assert.deepEqual([37999, 38000, 44900, 44901].map((m) => desayunoFuera(m)), [true, false, false, true])
+})
+test('fórmula: (renta + desayuno) x 1.18, al centavo', () => {
+  for (let renta = 1; renta <= 600000; renta += 7) {
+    const des = 38000 + (renta % 6901)
+    const f = calcularFolio(folio({ noches: 1, tarifa: renta, paquete: true, desayuno: des }), AJUSTES)
+    const base = renta + des, impuestos = Math.round((base * 18) / 100)
+    assert.equal(f.neto, base)
+    assert.equal(f.vat + f.isr, impuestos)
+    assert.equal(f.total, base + impuestos)
+    assert.ok(Math.abs(f.isr - base * 0.02) <= 1)
+  }
+})
+test('el desayuno lleva IVA e ISH aunque un ajuste antiguo lo excluya', () => {
+  const aj = { ...AJUSTES, conIsr: { ...AJUSTES.conIsr, desayuno: false } }
+  const r = calcularFolio(folio({ noches: 1, paquete: true, desayuno: 38000, desIncluye: true }), aj)
+  assert.deepEqual(nums(r), [138000, 22080, 2760, 162840])
 })

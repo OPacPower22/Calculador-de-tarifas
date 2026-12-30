@@ -84,3 +84,15 @@ test('segunda tarifa con impuestos incluidos y cambio a mano de una noche', () =
   const r = calcularFolio(dos({ tarifa2: 236000, incluye2: true, tarifas: { 2: 118000 } }), AJUSTES)
   assert.deepEqual(r.filas.map((x) => [x.neto, x.total]), [[100000, 118000], [200000, 236000], [100000, 118000]])
 })
+test('varias habitaciones: multiplica la renta pero no el desayuno', () => {
+  const m = { noches: 1, multi: true, cuartos: 3, cuartos2: 1, porHab: true, paquete: true, desayuno: 38000, personas: 2 }
+  assert.deepEqual(nums(calcularFolio(folio(m), AJUSTES).filas[0]), [376000, 60160, 7520, 443680])
+  assert.equal(calcularFolio(folio({ ...m, porHab: false }), AJUSTES).neto, 176000)
+  assert.equal(calcularFolio(folio({ ...m, multi: false }), AJUSTES).neto, 176000)
+  assert.equal(calcularFolio(folio({ ...m, paquete: false, tarifa: 200000, incluye: true }), AJUSTES).total, 600000)
+})
+test('varias habitaciones con dos tarifas', () => {
+  const m = { multi: true, cuartos: 2, cuartos2: 1, porHab: true }
+  assert.deepEqual(calcularFolio(dos({ ...m, suma: true, desde: 1 }), AJUSTES).filas.map((x) => x.neto), [350000, 350000, 350000])
+  assert.deepEqual(calcularFolio(dos({ ...m, tarifas: { 0: 120000 } }), AJUSTES).filas.map((x) => x.neto), [240000, 300000, 300000])
+})

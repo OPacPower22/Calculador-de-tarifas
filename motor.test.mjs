@@ -69,3 +69,18 @@ test('el desayuno lleva IVA e ISH aunque un ajuste antiguo lo excluya', () => {
   const r = calcularFolio(folio({ noches: 1, paquete: true, desayuno: 38000, desIncluye: true }), aj)
   assert.deepEqual(nums(r), [138000, 22080, 2760, 162840])
 })
+const dos = (d) => folio({ dos: true, tarifa2: 150000, incluye2: false, suma: false, desde: 2, hasta: null, ...d })
+test('segunda tarifa: sustituye a la primera en su rango de noches', () => {
+  assert.deepEqual(calcularFolio(dos(), AJUSTES).filas.map((x) => x.total), [118000, 177000, 177000])
+  assert.deepEqual(calcularFolio(dos({ hasta: 2 }), AJUSTES).filas.map((x) => x.total), [118000, 177000, 118000])
+  assert.deepEqual(calcularFolio(dos({ dos: false }), AJUSTES).filas.map((x) => x.total), [118000, 118000, 118000])
+})
+test('segunda tarifa: se suma antes de impuestos, con un solo desayuno y saldo acumulado', () => {
+  const r = calcularFolio(dos({ suma: true, desde: 1, paquete: true, desayuno: 38000 }), AJUSTES)
+  assert.deepEqual(nums(r.filas[0]), [288000, 46080, 5760, 339840])
+  assert.deepEqual(r.filas.map((x) => x.saldo), [339840, 679680, 1019520])
+})
+test('segunda tarifa con impuestos incluidos y cambio a mano de una noche', () => {
+  const r = calcularFolio(dos({ tarifa2: 236000, incluye2: true, tarifas: { 2: 118000 } }), AJUSTES)
+  assert.deepEqual(r.filas.map((x) => [x.neto, x.total]), [[100000, 118000], [200000, 236000], [100000, 118000]])
+})

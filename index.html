@@ -43,7 +43,15 @@ th:first-child,td:first-child,.l{text-align:left}
 tfoot td,tr.tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
 td input{width:104px;text-align:right;min-height:34px;padding:4px 8px;font-size:15px}
 .nt{font-size:13.5px}.nt th,.nt td{padding:8px 5px}.nt th{font-size:12px}.nt td input{width:80px;font-size:13.5px;padding:4px 6px}.nt button.sm{padding:3px 7px;font-size:13px}
-#cr td:first-child{white-space:normal}#cr th,#cr td{padding:8px 6px}
+.habt{justify-content:space-between}.habt h2,.habt h3{margin:0}
+.hab{border-top:2px solid var(--line);margin-top:18px;padding-top:16px}
+fieldset.sn{border:0;padding:0;margin:14px 0 10px;display:flex;flex-wrap:wrap;gap:8px}.sn legend{padding:0;margin-bottom:6px;font-size:15px}
+.sn label{position:relative;cursor:pointer}.sn input{position:absolute;opacity:0;inset:0;min-height:0;width:100%;height:100%;cursor:pointer}
+.sn span{display:block;min-width:58px;text-align:center;padding:8px 14px;border:1px solid var(--line);border-radius:6px}
+.sn input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:650}.sn input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.tar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin-bottom:10px;max-width:520px}
+.tar3{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto}
+.monto{background:var(--soft);border-radius:6px;padding:6px 12px;margin-top:14px;max-width:640px}.monto td,.monto th{padding:6px 0}.monto td:first-child,#cr td:first-child{white-space:normal}#cr td{padding:8px 6px}
 fieldset{border:1px solid var(--line);border-radius:6px;margin:12px 0 0;padding:8px 12px 12px;min-width:0}legend{font-size:14px;font-weight:650;padding:0 6px}
 .t2{font-size:12px;color:var(--mut)}
 .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -55,10 +63,11 @@ fieldset{border:1px solid var(--line);border-radius:6px;margin:12px 0 0;padding:
 #warn{background:var(--bad);color:var(--card);padding:10px 20px}
 [hidden]{display:none!important}
 @media(max-width:1750px){.split{grid-template-columns:minmax(0,1fr);gap:0}#lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 10px;max-height:240px;overflow:auto;padding:3px}#lista>p{grid-column:1/-1}}
+@media(min-width:1000px){#ff .hab{display:grid;grid-template-columns:520px minmax(0,1fr);column-gap:32px;align-items:start}#ff .hab>*{grid-column:1}#ff .hab>.habt{grid-column:1/-1;margin-bottom:10px}#ff .hab>.monto{grid-column:2;grid-row:2/span 12;margin:0}#ff .hab>button{justify-self:start}}
 @media(max-width:900px){.split,.calc{grid-template-columns:minmax(0,1fr)}main{padding:12px}header{padding:10px 12px}nav{order:3;flex-basis:100%}nav button{flex:1;padding:8px 4px}}
 @media print{@page{size:landscape;margin:10mm}
 :root,:root[data-theme=dark]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#aaa;--soft:#fff;--due:#000;--ok:#000;color-scheme:light}
-header,.noprint,.split>aside{display:none!important}.split{display:block}main{padding:0;max-width:none}.card{border:0;padding:0}
+header,.noprint,.sn,.tar,#ff .err,.split>aside{display:none!important}.split{display:block}main{padding:0;max-width:none}.card{border:0;padding:0}#ff .hab{display:block;break-inside:avoid;margin-top:8px;padding-top:8px}
 .scroll{overflow:visible}table,.nt,td.mut{font-size:10px}th,.nt th{font-size:9px}th,td,.nt th,.nt td{padding:4px}.nt td input{border:0;padding:0;width:62px;font-size:10px;min-height:0}}
 </style>
 </head>
@@ -128,10 +137,27 @@ const tarifaBase = (f, i) => llevaDos(f, i) && !f.suma ? {monto:f.tarifa2, inclu
 // Cuando dos tarifas se suman, cada una lleva su propio número de habitaciones. El desayuno va por personas.
 const veces = f => f.multi && f.porHab ? f.cuartos : 1;
 const veces2 = f => f.multi && f.porHab ? (f.suma ? f.cuartos2 : f.cuartos) : 1;
-const habitaciones = f => !f.multi ? 1 : f.cuartos + (f.porHab && f.dos && f.suma ? f.cuartos2 : 0) + otras(f).length;
+const habitaciones = f => f.habs ? f.habs.length : !f.multi ? 1 : f.cuartos + (f.porHab && f.dos && f.suma ? f.cuartos2 : 0) + otras(f).length;
 // Habitaciones con tarifa propia: cada una con su renta y, si aplica, su desayuno, en todas las noches.
 const otras = f => f.multi ? f.extras || [] : [];
 const lineasOtra = e => [{concepto:'habitacion', monto:e.tarifa, incluye:e.incluye}, ...(e.paquete ? [{concepto:'desayuno', monto:e.desayuno * e.personas, incluye:false}] : [])];
+// Reserva por habitaciones: cada una con sus tarifas (importe y número de noches, una tras otra) y su desayuno.
+const nochesHab = h => h.tarifas.reduce((s, t) => s + t.noches, 0);
+const SIN_CARGO = () => ({netos:{}, neto:0, vat:0, isr:0, total:0});
+function unir(a, b){
+  const netos = {...a.netos}; for(const k in b.netos) netos[k] = (netos[k] || 0) + b.netos[k];
+  return {netos, neto:a.neto + b.neto, vat:a.vat + b.vat, isr:a.isr + b.isr, total:a.total + b.total};
+}
+// Total de una habitación en la noche i: (renta + desayuno) antes de impuestos x 1.18.
+function nocheHab(h, i, incluye, aj){
+  let n = i; const t = h.tarifas.find(t => (n -= t.noches) < 0);
+  if(!t) return SIN_CARGO(); // ya salió
+  const l = [{concepto:'habitacion', monto:t.monto, incluye}];
+  if(h.des) l.push({concepto:'desayuno', monto:(h.desNoche?.[i] ?? h.desMonto) * h.personas, incluye:false});
+  return desglosar(l, aj);
+}
+const consumo = (c, aj) => desglosar([{concepto:'enxebre', monto:c.monto * c.cant, incluye:false}], aj);
+const totalHab = (h, incluye, aj) => [...Array.from({length:nochesHab(h)}, (_, i) => nocheHab(h, i, incluye, aj)), ...(h.consumos || []).map(c => consumo(c, aj))].reduce(unir, SIN_CARGO());
 // Una fila por noche; el día de salida aparece solo si tiene movimientos.
 function calcularFolio(f, aj){
   const filas = []; let saldo = 0;
@@ -139,14 +165,16 @@ function calcularFolio(f, aj){
     const movs = f.movs.filter(m => m.dia === i), salida = i === f.noches;
     if(salida && !movs.length) break;
     const lineas = movs.filter(m => m.tipo !== 'pago').map(m => ({concepto:m.tipo, monto:m.monto, incluye:m.incluye}));
-    if(!salida){
+    if(!salida && !f.habs){
       const b = tarifaBase(f, i);
       if(llevaDos(f, i) && f.suma) lineas.unshift({concepto:'habitacion', monto:f.tarifa2 * veces2(f), incluye:f.incluye2});
       lineas.unshift({concepto:'habitacion', monto:(f.tarifas[i] ?? b.monto) * veces(f), incluye:b.incluye});
       if(f.paquete) lineas.push({concepto:'desayuno', monto:(f.desayunos?.[i] ?? f.desayuno) * f.personas, incluye:false});
       for(const e of otras(f)) lineas.push(...lineasOtra(e));
     }
-    const d = desglosar(lineas, aj);
+    // Con habitaciones, cada consumo se grava por separado: así la suma de las partes es siempre el total.
+    let d = f.habs ? lineas.map(x => desglosar([x], aj)).reduce(unir, SIN_CARGO()) : desglosar(lineas, aj);
+    if(!salida && f.habs) d = f.habs.map(h => nocheHab(h, i, f.incluye, aj)).reduce(unir, d);
     const pagos = movs.filter(m => m.tipo === 'pago').reduce((s, m) => s + m.monto, 0);
     const anterior = saldo; saldo = anterior + d.total - pagos;
     filas.push({dia:i, salida, fecha:sumarDias(f.llegada, i), ...d, anterior, pagos, saldo});
@@ -180,20 +208,26 @@ function validar(d){
   if(!d || !Array.isArray(d.folios) || !d.ajustes) falla('no es un respaldo de esta aplicación');
   const aj = {vat:tasa(d.ajustes.vat), isr:tasa(d.ajustes.isr), conIsr:{}};
   for(const k in CARGOS) aj.conIsr[k] = d.ajustes.conIsr?.[k] !== false;
-  return {ajustes:aj, tema:d.tema === 'dark' ? 'dark' : d.tema === 'light' ? 'light' : null, folios:d.folios.map(f => {
+  const hab = h => {
+    const x = {hab:String(h.hab ?? ''), tarifas:h.tarifas.map(t => ({monto:cent(t.monto), noches:ent(t.noches, 1, 365)})), des:!!h.des, desMonto:cent(h.desMonto), personas:ent(h.personas, 1, 50), desNoche:{}};
+    for(const k in h.desNoche || {}) x.desNoche[ent(Number(k), 0, 365)] = cent(h.desNoche[k]);
+    ent(nochesHab(x), 1, 365); return x;
+  };
+  return {ajustes:aj, incluye:typeof d.incluye === 'boolean' ? d.incluye : null, tema:d.tema === 'dark' ? 'dark' : d.tema === 'light' ? 'light' : null, folios:d.folios.map(f => {
     if(!/^\d{4}-\d\d-\d\d$/.test(f.llegada) || isNaN(new Date(f.llegada + 'T00:00:00Z'))) falla('hay una fecha no válida');
-    const noches = ent(f.noches, 1, 365), tarifas = {}, desayunos = {};
+    const habs = Array.isArray(f.habs) && f.habs.length ? f.habs.slice(0, 50).map(hab) : undefined;
+    const noches = habs ? Math.max(...habs.map(nochesHab)) : ent(f.noches, 1, 365), tarifas = {}, desayunos = {};
     for(const k in f.tarifas || {}) tarifas[ent(Number(k), 0, 365)] = cent(f.tarifas[k]);
     for(const k in f.desayunos || {}) desayunos[ent(Number(k), 0, 365)] = cent(f.desayunos[k]);
-    return {id:nid(), hab:String(f.hab ?? ''), huesped:String(f.huesped ?? ''), llegada:f.llegada, noches, tarifa:cent(f.tarifa), incluye:!!f.incluye,
+    return {id:nid(), hab:String(f.hab ?? ''), huesped:String(f.huesped ?? ''), llegada:f.llegada, noches, tarifa:cent(f.tarifa), habs, incluye:habs && f.incluye == null ? null : !!f.incluye,
       paquete:!!f.paquete, desayuno:cent(f.desayuno), personas:ent(f.personas, 1, 50), multi:!!f.multi, cuartos:ent(f.cuartos ?? 2, 1, 50), cuartos2:ent(f.cuartos2 ?? 1, 1, 50), porHab:f.porHab !== false, extras:(Array.isArray(f.extras) ? f.extras : []).slice(0, 50).map(e => ({hab:String(e.hab ?? ''), tarifa:cent(e.tarifa), incluye:!!e.incluye, paquete:!!e.paquete, desayuno:cent(e.desayuno), personas:ent(e.personas, 1, 50)})), dos:!!f.dos, tarifa2:cent(f.tarifa2 ?? 0), incluye2:f.incluye2 !== false, suma:!!f.suma,
       desde:ent(f.desde ?? 2, 1, 365), hasta:f.hasta == null ? null : ent(f.hasta, 1, 365), tarifas, desayunos,
-      movs:(Array.isArray(f.movs) ? f.movs : falla('faltan movimientos')).map(m => ({id:nid(), dia:ent(m.dia, 0, noches), incluye:!!m.incluye, monto:cent(m.monto), nota:String(m.nota ?? ''),
+      movs:(Array.isArray(f.movs) ? f.movs : falla('faltan movimientos')).map(m => ({id:nid(), dia:ent(m.dia, 0, noches), incluye:!!m.incluye, monto:cent(m.monto), cant:ent(m.cant ?? 1, 1, 999), nota:String(m.nota ?? ''),
         tipo:m.tipo === 'pago' || Object.hasOwn(CARGOS, m.tipo) ? m.tipo : falla('hay un concepto desconocido')}))};
   })};
 }
 
-let bd = {ajustes:copia(AJUSTES), folios:[], tema:null}, puedeGuardar = true;
+let bd = {ajustes:copia(AJUSTES), folios:[], tema:null, incluye:null}, puedeGuardar = true;
 try {
   const g = localStorage.getItem(CLAVE);
   if(g) try { bd = validar(JSON.parse(g)); }
@@ -215,7 +249,11 @@ addEventListener('storage', e => {
 });
 
 let tab = 'calc', actual = bd.folios[0]?.id ?? null, movDia = null;
-let calc = {tarifa:'', incluye:true, noches:'1', paquete:false, desayuno:'', personas:'1', multi:false, cuartos:'1', cuartos2:'1', porHab:true, extras:[], dos:false, tarifa2:'', incluye2:true, suma:false, desde:'2', hasta:''};
+// Formulario de una reserva: se guarda el texto tal como se escribe. `calc` es el de la calculadora y `borr` el del folio abierto.
+const nuevoConsumo = () => ({monto:'', cant:'1', noche:'1'});
+const nuevaHab = (noches = '1') => ({hab:'', varias:false, tarifas:[{monto:'', noches}], des:false, desMonto:'', personas:'1', desNoche:{}, consume:false, consumos:[nuevoConsumo()]});
+const nuevaReserva = () => ({incluye:bd.incluye, ampara:false, total:'2', habs:[nuevaHab()]});
+let calc = nuevaReserva(), borr = null;
 const folio = () => bd.folios.find(f => f.id === actual);
 
 function tema(){ document.documentElement.dataset.theme = bd.tema || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'); }
@@ -227,13 +265,13 @@ const inp = (k, v, extra = '') => `<input data-k="${k}" value="${esc(v)}" autoco
 const DEC = 'inputmode="decimal" placeholder="0.00"', INT = 'inputmode="numeric"';
 const entero = (t, a, b) => { const n = /^\d+$/.test(String(t).trim()) ? Number(t) : NaN; return n >= a && n <= b ? n : null; };
 
+/* ---------- Formulario anterior: solo para folios creados antes del formulario por habitación ---------- */
 function camposMulti(o){
   return `<label class="c"><input type="checkbox" data-k="multi"${o.multi ? ' checked' : ''}>Ampara el pago de más de una habitación</label>
   <div class="grid" data-multi${o.multi ? '' : ' hidden'}>${campo('<span data-c1></span>', inp('cuartos', o.cuartos, INT))}<div data-c2>${campo('Habitaciones con la 2.ª tarifa', inp('cuartos2', o.cuartos2, INT))}</div>
     ${campo('La tarifa principal es', `<select data-k="porHab"><option value="1"${o.porHab ? ' selected' : ''}>Por habitación</option><option value="0"${o.porHab ? '' : ' selected'}>Total de todas</option></select>`)}</div>
   <div data-multi${o.multi ? '' : ' hidden'}><div data-extras>${filasOtras(o)}</div><p style="margin:10px 0 0"><button type="button" class="noprint" data-a="otra">Agregar habitación con otra tarifa</button></p></div>`;
 }
-// En la calculadora los importes son el texto escrito; en un folio, centavos.
 function filasOtras(o){
   const txt = v => typeof v === 'number' ? (v ? num(v) : '') : v, c = (t, i, k, v, x = '') => campo(t, `<input data-x="${i}" data-xk="${k}" value="${esc(v)}" autocomplete="off" ${x}>`);
   return o.extras.map((e, i) => `<fieldset><legend>Habitación con otra tarifa ${i + 1}</legend><div class="grid">${c('Habitación', i, 'hab', e.hab)}${c('Tarifa por noche', i, 'tarifa', txt(e.tarifa), DEC)}
@@ -248,7 +286,7 @@ function verOtras(lista){
     el.innerHTML = falta ? `<span class="due">Falta ${!e || !e.tarifa ? 'la tarifa' : 'el precio del desayuno'}</span>` : `Por noche: ${$$(d.neto)} sin impuestos, <b>${$$(d.total)}</b> con impuestos${e.paquete && desayunoFuera(e.desayuno) ? `. <span class="due">Revisa el desayuno: está fuera d${RANGO}.</span>` : ''}`;
   });
 }
-const numerosHab = f => [f.hab, ...otras(f).map(e => e.hab)].map(x => x.trim()).filter(Boolean).join(', ');
+const numerosHab = f => (f.habs ? f.habs.map(h => h.hab) : [f.hab, ...otras(f).map(e => e.hab)]).map(x => x.trim()).filter(Boolean).join(', ');
 function verMulti(o){
   const dos = o.dos && o.suma && o.porHab;
   $('[data-lp]').textContent = o.multi ? 'Personas que desayunan, sin contar las de otra tarifa' : 'Personas que desayunan';
@@ -267,48 +305,121 @@ function camposPaquete(o, des){
   <div class="grid" data-paq${o.paquete ? '' : ' hidden'}>${campo('Desayuno por persona, antes de impuestos', inp('desayuno', des, 'inputmode="decimal" placeholder="380 a 449"'))}${campo('<span data-lp></span>', inp('personas', o.personas, INT))}</div><p class="aviso" data-aviso role="status"></p>`;
 }
 
+const RANGO = `el rango habitual de ${num(DESAYUNO.min)} a ${num(DESAYUNO.max)} por persona, antes de impuestos`;
+const ERR = {importe:'Escribe el importe solo con números, por ejemplo 1500 o 1,500.50.', noches:'Las noches van de 1 a 365.', personas:'Las personas van de 1 a 50.', cuartos:'Las habitaciones van de 1 a 50.', rango:'Desde y hasta son números de noche, de 1 a 365.'};
+/* ---------- Reserva por habitaciones ---------- */
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`, enNoches = n => plural(n, 'noche', 'noches');
+const opciones = (f, pregunta, v, si = 'Sí', no = 'No') => `<fieldset class="sn"><legend>${pregunta}</legend>${[[1, si], [0, no]].map(([x, t]) => `<label><input type="radio" name="${f}" data-f="${f}" value="${x}"${v === !!x ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>`;
+const dato = (t, f, v, x = '') => campo(t, `<input data-f="${f}" value="${esc(v)}" autocomplete="off" ${x}>`);
+const visibles = o => o.habs.slice(0, o.ampara ? entero(o.total, 2, 50) ?? 1 : 1);
+
+function formHab(o, h, i, enFolio){
+  const p = `h${i}.`, ts = h.varias ? h.tarifas : h.tarifas.slice(0, 1);
+  return `<section class="hab"><div class="row habt"><h3>Habitación ${i + 1}</h3>${i ? `<button type="button" class="sm noprint" data-a="copiarHab" data-h="${i}">Copiar datos de la habitación 1</button>` : ''}</div>
+    ${enFolio ? `<div class="grid">${dato('Número de habitación', p + 'hab', h.hab)}</div>` : ''}
+    ${opciones(p + 'varias', '¿Incluye más de 1 tarifa?', h.varias)}
+    ${ts.map((t, j) => `<div class="tar">${dato(h.varias ? `Tarifa ${j + 1}, por noche` : 'Tarifa por noche', `${p}t${j}.monto`, t.monto, DEC)}${dato('Noches', `${p}t${j}.noches`, t.noches, INT)}${j > 1 ? `<button type="button" class="sm del noprint" data-a="menosTarifa" data-h="${i}" data-t="${j}" aria-label="Quitar la tarifa ${j + 1} de la habitación ${i + 1}">Quitar</button>` : ''}</div>`).join('')}
+    ${h.varias ? `<button type="button" class="sm noprint" data-a="masTarifa" data-h="${i}">Agregar tarifa ${ts.length + 1}</button>` : ''}
+    ${opciones(p + 'des', '¿Incluye desayuno?', h.des)}
+    ${h.des ? `<div class="tar">${dato('Monto por persona, antes de impuestos', p + 'desMonto', h.desMonto, 'inputmode="decimal" placeholder="380 a 449"')}${dato('Personas', p + 'personas', h.personas, INT)}</div>` : ''}
+    ${enFolio ? '' : opciones(p + 'consume', '¿Incluye consumos en restaurante?', h.consume) + (h.consume ? h.consumos.map((c, j) => `<div class="tar tar3">${dato('Importe, antes de impuestos', `${p}c${j}.monto`, c.monto, DEC)}${dato('Cantidad', `${p}c${j}.cant`, c.cant, INT)}${dato('En la noche', `${p}c${j}.noche`, c.noche, INT)}${j ? `<button type="button" class="sm del" data-a="menosConsumo" data-h="${i}" data-c="${j}" aria-label="Quitar el consumo ${j + 1} de la habitación ${i + 1}">Quitar</button>` : ''}</div>`).join('') + `<button type="button" class="sm" data-a="masConsumo" data-h="${i}">Agregar otro consumo</button>` : '')}
+    <div class="monto" data-monto="${i}"></div></section>`;
+}
+function formReserva(o, enFolio){
+  const v = visibles(o);
+  return opciones('incluye', '¿Las tarifas que escribes ya incluyen impuestos?', o.incluye, 'Sí, ya incluyen el 18 %', 'No, son antes de impuestos') + formHab(o, o.habs[0], 0, enFolio) +
+    `<section class="hab noprint">${opciones('ampara', '¿Ampara más de 1 habitación?', o.ampara)}${o.ampara ? `<div class="tar">${dato('Número de habitaciones en total', 'total', o.total, INT)}</div>` : ''}</section>` +
+    v.slice(1).map((h, i) => formHab(o, h, i + 1, enFolio)).join('');
+}
+// Convierte el formulario en datos. `falta` son campos vacíos; `mal`, campos con un valor no válido.
+function leerReserva(o){
+  const falta = [], mal = {}, v = visibles(o), n = o.ampara ? entero(o.total, 2, 50) : 1;
+  const toma = (f, txt, leer, err, nombre) => { const x = leer(txt); if(x === null){ if(String(txt).trim() === '') falta.push(nombre); else mal[f] = err; } return x; };
+  if(o.incluye === null) falta.push('indicar si las tarifas ya incluyen impuestos');
+  if(n === null) toma('total', o.total, () => null, 'El número de habitaciones va de 2 a 50.', 'el número de habitaciones');
+  const habs = v.map((h, i) => {
+    const p = `h${i}.`, de = v.length > 1 ? ` de la habitación ${i + 1}` : '', antes = falta.length + Object.keys(mal).length;
+    const x = {hab:h.hab.trim(), tarifas:(h.varias ? h.tarifas : h.tarifas.slice(0, 1)).map((t, j) => ({monto:toma(`${p}t${j}.monto`, t.monto, aCentavos, ERR.importe, `la tarifa${h.varias ? ' ' + (j + 1) : ''}${de}`), noches:toma(`${p}t${j}.noches`, t.noches, y => entero(y, 1, 365), ERR.noches, `las noches${h.varias ? ' de la tarifa ' + (j + 1) : ''}${de}`)})),
+      des:h.des, desMonto:h.des ? toma(p + 'desMonto', h.desMonto, aCentavos, ERR.importe, `el monto del desayuno${de}`) : 0, personas:h.des ? toma(p + 'personas', h.personas, y => entero(y, 1, 50), ERR.personas, `las personas que desayunan${de}`) : 1, desNoche:h.desNoche};
+    x.consumos = !h.consume ? [] : h.consumos.map((c, j) => { const q = `${p}c${j}.`, cual = `del consumo${h.consumos.length > 1 ? ' ' + (j + 1) : ''}${de}`, max = nochesHab(x) || 365;
+      return {monto:toma(q + 'monto', c.monto, aCentavos, ERR.importe, `el importe ${cual}`), cant:toma(q + 'cant', c.cant, y => entero(y, 1, 999), 'La cantidad va de 1 a 999.', `la cantidad ${cual}`), noche:toma(q + 'noche', c.noche, y => entero(y, 1, max), `La noche del consumo va de 1 a ${max} en esta habitación.`, `la noche ${cual}`)}; });
+    if(nochesHab(x) > 365) mal[`${p}t0.noches`] = 'La estancia no puede pasar de 365 noches.';
+    return falta.length + Object.keys(mal).length === antes && o.incluye !== null ? x : null;
+  });
+  return {falta, mal, habs, ok:!falta.length && !Object.keys(mal).length};
+}
+const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a.at(-1) : a[0];
+const filaMonto = (t, v, c = '') => `<tr class="${c}"><td>${t}</td><td>${$$(v)}</td></tr>`;
+function filasImpuestos(r){
+  const a = bd.ajustes;
+  return filaMonto('Suma antes de impuestos', r.neto) + filaMonto(`IVA ${a.vat} %`, r.vat) + filaMonto(`ISH ${a.isr} %`, r.isr);
+}
+function montoHab(h, i, incluye){
+  if(!h) return '<p class="mut">Completa los datos de esta habitación para ver su monto.</p>';
+  const r = totalHab(h, incluye, bd.ajustes), cambios = Object.keys(h.desNoche).filter(k => k < nochesHab(h));
+  const neta = t => desglosar([{concepto:'habitacion', monto:t.monto, incluye}], bd.ajustes).neto;
+  const fuera = h.des && [h.desMonto, ...cambios.map(k => h.desNoche[k])].some(desayunoFuera);
+  return `<table><tbody>${h.tarifas.map((t, j) => filaMonto(`${h.tarifas.length > 1 ? 'Tarifa ' + (j + 1) : 'Renta'}: ${enNoches(t.noches)} × ${$$(neta(t))}`, neta(t) * t.noches)).join('')}
+    ${h.des ? filaMonto(`Desayuno: ${enNoches(nochesHab(h))} × ${plural(h.personas, 'persona', 'personas')} × ${$$(h.desMonto)}${cambios.length ? ` (precio distinto en ${enNoches(cambios.length)})` : ''}`, r.netos.desayuno) : ''}
+    ${h.consumos.map(c => filaMonto(`Restaurante: ${c.cant} × ${$$(c.monto)}, noche ${c.noche}`, c.cant * c.monto)).join('')}
+    ${filasImpuestos(r)}${filaMonto(`Monto de la habitación ${i + 1}`, r.total, 'tot')}</tbody></table>${fuera ? `<p class="aviso">Revisa el desayuno: está fuera d${RANGO}.</p>` : ''}`;
+}
+function verReserva(o, caja){
+  const l = leerReserva(o);
+  caja.querySelectorAll('input[data-f]').forEach(t => { if(t.type !== 'radio') t.setAttribute('aria-invalid', t.dataset.f in l.mal); });
+  caja.querySelectorAll('[data-monto]').forEach((el, i) => { el.innerHTML = montoHab(l.habs[i], i, o.incluye); });
+  $('.err', caja).textContent = Object.values(l.mal)[0] || '';
+  return l;
+}
+
 /* ---------- Calculadora ---------- */
 function vCalc(){
-  main.innerHTML = `<div class="calc"><section class="card" id="cf"><h2>Desglosar una tarifa</h2>
-    <div class="grid">${campo('Tarifa por noche', inp('tarifa', calc.tarifa, DEC + ' autofocus'))}${campo('La tarifa está', modo('incluye', calc.incluye))}${campo('Noches', inp('noches', calc.noches, INT))}</div>
-    ${camposMulti(calc)}${camposDos(calc, calc.tarifa2)}${camposPaquete(calc, calc.desayuno)}
-    <p class="err" role="alert"></p><p><button class="pri" data-a="aFolio">Crear folio con esta tarifa</button></p></section>
+  main.innerHTML = `<div class="calc"><section class="card" id="cf"><div class="row habt"><h2>Calcular una reserva</h2><button data-a="limpiar" class="sm">Limpiar</button></div><div data-res>${formReserva(calc, false)}</div><p class="err" role="alert"></p></section>
     <section class="card" id="cr" aria-live="polite"></section></div>`;
   rCalc();
 }
-const RANGO = `el rango habitual de ${num(DESAYUNO.min)} a ${num(DESAYUNO.max)} por persona, antes de impuestos`;
-const ERR = {importe:'Escribe el importe solo con números, por ejemplo 1500 o 1,500.50.', noches:'Las noches van de 1 a 365.', personas:'Las personas van de 1 a 50.', cuartos:'Las habitaciones van de 1 a 50.', rango:'Desde y hasta son números de noche, de 1 a 365.'};
-function leerCalc(){
-  const c = calc, v = {tarifa:aCentavos(c.tarifa), noches:entero(c.noches, 1, 365), incluye:c.incluye, paquete:c.paquete, dos:c.dos, incluye2:c.incluye2, suma:c.suma,
-    multi:c.multi, porHab:c.porHab, cuartos:c.multi ? entero(c.cuartos, 1, 50) : 1, extras:c.multi ? c.extras.map(e => ({hab:e.hab.trim(), tarifa:aCentavos(e.tarifa), incluye:e.incluye, paquete:e.paquete, desayuno:e.paquete ? aCentavos(e.desayuno) : 0, personas:e.paquete ? entero(e.personas, 1, 50) : 1})) : [], cuartos2:c.multi && c.porHab && c.dos && c.suma ? entero(c.cuartos2, 1, 50) : 1,
-    desayuno:c.paquete ? aCentavos(c.desayuno) : 0, personas:c.paquete ? entero(c.personas, 1, 50) : 1,
-    tarifa2:c.dos ? aCentavos(c.tarifa2) : 0, desde:c.dos ? entero(c.desde, 1, 365) : 2, hasta:c.dos && c.hasta.trim() ? entero(c.hasta, 1, 365) : null};
-  const mal = {};
-  for(const k of ['tarifa', 'tarifa2', 'desayuno']) mal[k] = v[k] === null && c[k] !== '';
-  for(const k of ['noches', 'personas', 'desde', 'cuartos', 'cuartos2']) mal[k] = v[k] === null;
-  mal.hasta = c.dos && c.hasta.trim() !== '' && v.hasta === null;
-  const okX = v.extras.every(e => e.tarifa !== null && e.desayuno !== null && e.personas !== null);
-  return {v, mal, okX, ok:okX && !Object.values(mal).includes(true) && ![v.tarifa, v.tarifa2, v.desayuno].includes(null)};
-}
+// Los consumos de cada habitación pasan al folio como movimientos de su noche.
+const movsConsumo = habs => habs.flatMap((h, i) => h.consumos.map(c => ({id:nid(), dia:c.noche - 1, tipo:'enxebre', monto:c.monto * c.cant, cant:c.cant, incluye:false, nota:habs.length > 1 ? `Habitación ${i + 1}` : ''})));
 function rCalc(){
-  const {v, mal, okX, ok} = leerCalc(), al = bd.ajustes;
-  verMulti(calc); verOtras(v.extras);
-  let malX = '';
-  $('#cf').querySelectorAll('input[data-xk]').forEach(t => { const k = t.dataset.xk, m = v.extras[t.dataset.x]?.[k] === null && (k === 'personas' || t.value !== '');
-    if(t.type !== 'checkbox') t.setAttribute('aria-invalid', m); if(m) malX = k === 'personas' ? ERR.personas : ERR.importe; });
-  for(const k in mal) $(`#cf [data-k=${k}]`).setAttribute('aria-invalid', mal[k]);
-  $('#cf .err').textContent = mal.tarifa || mal.tarifa2 || mal.desayuno ? ERR.importe : mal.noches ? ERR.noches : mal.cuartos || mal.cuartos2 ? ERR.cuartos : mal.desde || mal.hasta ? ERR.rango : mal.personas ? ERR.personas : malX;
-  $('#cf [data-aviso]').textContent = v.paquete && v.desayuno !== null && desayunoFuera(v.desayuno) ? `Revisa el desayuno: está fuera d${RANGO}.` : '';
-  $('#cf [data-aviso2]').textContent = ok ? avisoDos(v) : '';
-  if(!ok){ $('#cr').innerHTML = `<h2>Desglose</h2><p class="mut">Escribe ${v.dos ? 'las dos tarifas' : 'la tarifa'}${v.paquete ? ' y el desayuno' : ''}${okX ? '' : ' de cada habitación'} para ver el desglose.</p>`; return; }
-  const r = calcularFolio({...v, llegada:hoy(), tarifas:{}, desayunos:{}, movs:[]}, al), nn = n => `${n} ${n === 1 ? 'noche' : 'noches'}`;
-  // Una columna por cada tipo de noche: solo primera tarifa y con segunda tarifa.
-  const una = r.filas.filter(x => !llevaDos(v, x.dia)), dos = r.filas.filter(x => llevaDos(v, x.dia));
-  const cols = [[una, 'Tarifa 1'], [dos, v.suma ? 'Tarifa 1 + 2' : 'Tarifa 2']].filter(([g]) => g.length);
-  const f = (a, k, c = '') => `<tr class="${c}"><td>${a}</td>${cols.map(([g]) => `<td>${$$(k(g[0]))}</td>`).join('')}<td>${$$(k(r))}</td></tr>`;
-  $('#cr').innerHTML = `<h2>Desglose</h2><div class="scroll"><table><thead><tr><th>Concepto</th>${cols.map(([g, t]) => `<th>${v.dos ? `${t}<br>por noche (${g.length})` : 'Por noche'}</th>`).join('')}<th>${v.dos ? 'Total<br>' : ''}${nn(v.noches)}</th></tr></thead><tbody>
-    ${f(v.multi ? `${habitaciones(v)} ${habitaciones(v) === 1 ? 'habitación' : 'habitaciones'} sin impuestos` : v.paquete ? 'Habitación sin impuestos' : 'Tarifa sin impuestos', x => x.netos.habitacion)}${r.netos.desayuno !== undefined ? f(v.extras.some(e => e.paquete) ? 'Desayunos sin impuestos' : `Desayuno sin impuestos (${v.personas} × ${$$(v.desayuno)})`, x => x.netos.desayuno) + f('Subtotal sin impuestos', x => x.neto) : ''}
-    ${f(`IVA ${al.vat} %`, x => x.vat)}${f(`ISH ${al.isr} %`, x => x.isr)}${f(`Impuestos ${+(al.vat + al.isr).toFixed(2)} %`, x => x.vat + x.isr)}${f('Total', x => x.total, 'tot')}</tbody></table></div>`;
+  const l = verReserva(calc, $('#cf'));
+  if(!l.ok){ $('#cr').innerHTML = `<h2>Total de la reserva</h2><p class="mut">${l.falta.length ? 'Falta ' + lista(l.falta) + '.' : 'Corrige los datos marcados.'}</p>`; return; }
+  const noches = Math.max(...l.habs.map(nochesHab)), r = calcularFolio({habs:l.habs, incluye:calc.incluye, noches, llegada:hoy(), movs:movsConsumo(l.habs)}, bd.ajustes), varias = l.habs.length > 1, rest = r.netos.enxebre !== undefined;
+  $('#cr').innerHTML = `<h2>Total de la reserva</h2><p style="margin:0 0 10px"><span class="big">${$$(r.total)}</span><br><span class="mut">${plural(l.habs.length, 'habitación', 'habitaciones')}, ${enNoches(noches)}, impuestos incluidos</span></p>
+    <table><tbody>${filaMonto('Renta antes de impuestos', r.netos.habitacion)}${r.netos.desayuno !== undefined ? filaMonto('Desayuno antes de impuestos', r.netos.desayuno) : ''}${rest ? filaMonto('Restaurante antes de impuestos', r.netos.enxebre) : ''}${filasImpuestos(r)}${filaMonto('Total', r.total, 'tot')}</tbody></table>
+    ${varias ? `<h3>Por habitación</h3><table><tbody>${l.habs.map((h, i) => filaMonto(`Habitación ${i + 1}, ${enNoches(nochesHab(h))}`, totalHab(h, calc.incluye, bd.ajustes).total)).join('')}</tbody></table>` : ''}
+    <h3>Por noche</h3><div class="scroll"><table class="nt"><thead><tr><th>Noche</th><th>Renta</th><th>Desayuno</th>${rest ? '<th>Restaurante</th>' : ''}<th>IVA</th><th>ISH</th><th>Total</th><th>Acumulado</th></tr></thead><tbody>${r.filas.map(x => `<tr><td>${x.dia + 1}</td><td>${n2(x.netos.habitacion)}</td><td>${n2(x.netos.desayuno)}</td>${rest ? `<td>${n2(x.netos.enxebre)}</td>` : ''}<td>${n2(x.vat)}</td><td>${n2(x.isr)}</td><td><b>${n2(x.total)}</b></td><td>${n2(x.saldo)}</td></tr>`).join('')}</tbody></table></div>
+    <p style="margin:18px 0 0"><button class="pri" data-a="aFolio">Crear folio con este cálculo</button></p>`;
+}
+// Guarda en el folio solo cuando el formulario está completo y es válido.
+function guardarReserva(){
+  const f = folio(), l = verReserva(borr, $('#ff')), err = t => { $('#ff .err').textContent = t + ' El folio conserva los últimos datos completos.'; };
+  if(!l.ok){ err(Object.values(l.mal)[0] || `Falta ${lista(l.falta)}.`); return; }
+  const noches = Math.max(...l.habs.map(nochesHab)), ult = Math.max(0, ...f.movs.map(m => m.dia));
+  if(noches < ult){ err(`Hay consumos o pagos hasta el día ${ult + 1}. Quítalos antes de acortar la estancia.`); return; }
+  Object.assign(f, {habs:l.habs, noches, incluye:borr.incluye}); guardar(); rTabla(); rLista();
+}
+function abrirBorrador(f){
+  const vacio = f.habs.length === 1 && !f.habs[0].tarifas.some(t => t.monto);
+  borr = {incluye:f.incluye, ampara:f.habs.length > 1, total:String(Math.max(2, f.habs.length)), habs:f.habs.map(h => ({hab:h.hab, varias:h.tarifas.length > 1, tarifas:h.tarifas.map(t => ({monto:vacio ? '' : num(t.monto), noches:String(t.noches)})), des:h.des, desMonto:h.des ? num(h.desMonto) : '', personas:String(h.personas), desNoche:h.desNoche, consume:false, consumos:[]}))};
+}
+const duenoRes = el => el.closest('#cf') ? calc : borr;
+// Vuelve a dibujar el formulario sin perder el foco ni la posición del cursor.
+function redibujar(o, foco){
+  const caja = $(o === calc ? '#cf [data-res]' : '#ff [data-res]');
+  caja.innerHTML = formReserva(o, o !== calc);
+  if(o === calc) rCalc(); else guardarReserva();
+  const el = foco && $(foco, caja); if(el){ el.focus(); if(el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); }
+}
+function completarHabs(o){
+  const n = o.ampara ? entero(o.total, 2, 50) ?? 1 : 1;
+  while(o.habs.length < n) o.habs.push(nuevaHab(o.habs[0].tarifas[0].noches));
+}
+function cambiarReserva(t){
+  const o = duenoRes(t), f = t.dataset.f, radio = t.type === 'radio', v = radio ? t.value === '1' : t.value, m = f.match(/^h(\d+)\.(?:([tc])(\d+)\.)?(\w+)$/);
+  if(!m) o[f] = v; else { const h = o.habs[m[1]]; (!m[2] ? h : (m[2] === 't' ? h.tarifas : h.consumos)[m[3]])[m[4]] = v; if(m[4] === 'varias' && v && h.tarifas.length < 2) h.tarifas.push({monto:'', noches:'1'}); }
+  if(f === 'incluye'){ bd.incluye = v; guardar(); }
+  if(radio || f === 'total'){ completarHabs(o); redibujar(o, radio ? `[data-f="${f}"][value="${t.value}"]` : `[data-f="${f}"]`); }
+  else if(o === calc) rCalc(); else guardarReserva();
 }
 
 /* ---------- Folios ---------- */
@@ -320,50 +431,58 @@ function vFolios(){
 function rLista(){
   let pend = 0;
   const h = bd.folios.map(f => { const s = calcularFolio(f, bd.ajustes).saldo; if(s > 0) pend += s;
-    return `<button class="fol" data-a="abrir" data-id="${f.id}" aria-current="${f.id === actual}"><span><b>${numerosHab(f) ? 'Hab. ' + esc(numerosHab(f)) : 'Sin habitación'}</b></span>${f.multi ? `<span class="mut">Ampara ${habitaciones(f)} hab.</span>` : ''}<span class="mut">${esc(f.huesped) || 'Sin nombre'}</span>${estado(s)}</button>`; }).join('');
+    return `<button class="fol" data-a="abrir" data-id="${f.id}" aria-current="${f.id === actual}"><span><b>${numerosHab(f) ? 'Hab. ' + esc(numerosHab(f)) : 'Sin habitación'}</b></span>${habitaciones(f) > 1 ? `<span class="mut">Ampara ${habitaciones(f)} hab.</span>` : ''}<span class="mut">${esc(f.huesped) || 'Sin nombre'}</span>${estado(s)}</button>`; }).join('');
   $('#lista').innerHTML = h ? `<p class="mut" style="margin:0 0 10px">Pendiente de todos los folios<br><b class="big">${$$(pend)}</b></p>${h}` : '<p class="mut">Aún no hay folios.</p>';
 }
 function vDetalle(){
   const f = folio();
   if(!f){ $('#det').innerHTML = '<div class="card"><h2>Crea el primer folio</h2><p class="mut">Un folio lleva la cuenta de una habitación noche por noche: renta, consumos, pagos y saldo que pasa al día siguiente.</p></div>'; return; }
-  $('#det').innerHTML = `<section class="card" id="ff"><div class="grid">
+  if(f.habs) abrirBorrador(f); else borr = null;
+  $('#det').innerHTML = `${f.habs ? `<section class="card" id="ff"><div class="grid">${campo('Huésped', inp('huesped', f.huesped))}${campo('Llegada', inp('llegada', f.llegada, 'type="date" required'))}</div><div data-res>${formReserva(borr, true)}</div><p class="err" role="alert"></p></section>` : `<section class="card" id="ff"><p class="mut" style="margin-top:0">Este folio se creó con el formulario anterior y conserva su cálculo.</p><div class="grid">
     ${campo('Habitación', inp('hab', f.hab, 'placeholder="204 o 204, 205"'))}${campo('Huésped', inp('huesped', f.huesped))}${campo('Llegada', inp('llegada', f.llegada, 'type="date" required'))}${campo('Noches', inp('noches', f.noches, INT))}
     ${campo('Tarifa por noche', inp('tarifa', num(f.tarifa), DEC))}${campo('La tarifa está', modo('incluye', f.incluye))}</div>
-    ${camposMulti(f)}${camposDos(f, f.tarifa2 ? num(f.tarifa2) : '')}${camposPaquete(f, f.desayuno ? num(f.desayuno) : '')}<p class="err" role="alert"></p></section>
+    ${camposMulti(f)}${camposDos(f, f.tarifa2 ? num(f.tarifa2) : '')}${camposPaquete(f, f.desayuno ? num(f.desayuno) : '')}<p class="err" role="alert"></p></section>`}
     <section class="card noprint" id="fm"><h2>Agregar consumo o pago</h2><form class="grid" novalidate>
     ${campo('Día', '<select data-m="dia"></select>')}
     ${campo('Concepto', `<select data-m="tipo">${Object.entries(CARGOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}<option value="pago">Pago del huésped</option></select>`)}
     ${campo('Importe', `<input data-m="monto" autocomplete="off" ${DEC}>`)}
+    <div data-solo-cargo>${campo('Cantidad', `<input data-m="cant" value="1" autocomplete="off" ${INT}>`)}</div>
     <div data-solo-cargo>${campo('El importe está', modo('incluye', false, 'data-m'))}</div>
     ${campo('Nota (opcional)', '<input data-m="nota" autocomplete="off" placeholder="Cheque, referencia…">')}
     <button class="pri">Agregar</button></form>
     <label class="c" data-solo-cargo><input type="checkbox" data-m="repetir">Repetir en cada noche siguiente</label><p class="err" role="alert"></p></section>
     <section class="card" id="ft"></section>`;
-  rTabla();
+  rTabla(); if(f.habs) verReserva(borr, $('#ff'));
 }
+// Única habitación con desayuno: su precio se puede cambiar noche por noche en la tabla.
+const unicaDes = f => { const c = f.habs.filter(h => h.des); return c.length === 1 ? c[0] : null; };
 function rTabla(){
   const f = folio(), r = calcularFolio(f, bd.ajustes), a = bd.ajustes;
   const sel = $('#fm [data-m=dia]'), prev = movDia ?? 0;
   sel.innerHTML = Array.from({length:f.noches + 1}, (_, i) => `<option value="${i}">${i === f.noches ? 'Salida' : 'Noche ' + (i + 1)}, ${fecha(sumarDias(f.llegada, i))}</option>`).join('');
   sel.value = Math.min(prev, f.noches);
-  const des = i => f.desayunos[i] ?? f.desayuno, fuera = f.paquete ? r.filas.filter(x => !x.salida && desayunoFuera(des(x.dia))).map(x => x.dia + 1) : [];
-  $('#ff [data-aviso]').textContent = fuera.length ? `Revisa el desayuno de ${fuera.length === 1 ? 'la noche ' + fuera[0] : 'las noches ' + fuera.join(', ')}: está fuera d${RANGO}.` : '';
-  verMulti(f); verOtras(f.extras); $('#ff [data-aviso2]').textContent = avisoDos(f);
+  const uno = f.habs ? unicaDes(f) : null, conDes = f.habs ? !!uno : f.paquete;
+  const des = i => uno ? uno.desNoche[i] ?? uno.desMonto : f.desayunos[i] ?? f.desayuno;
+  if(!f.habs){
+    const fuera = f.paquete ? r.filas.filter(x => !x.salida && desayunoFuera(des(x.dia))).map(x => x.dia + 1) : [];
+    $('#ff [data-aviso]').textContent = fuera.length ? `Revisa el desayuno de ${fuera.length === 1 ? 'la noche ' + fuera[0] : 'las noches ' + fuera.join(', ')}: está fuera d${RANGO}.` : '';
+    verMulti(f); verOtras(f.extras); $('#ff [data-aviso2]').textContent = avisoDos(f);
+  }
   const por = n => f.multi && f.porHab && (veces(f) > 1 || (f.dos && f.suma)) ? ` × ${n} hab.` : '';
   const cons = x => ['enxebre', 'bar47', 'lavanderia', 'room'].reduce((s, k) => s + (x.netos[k] || 0), 0);
   const fila = x => `<tr><td>${x.salida ? 'Salida' : x.dia + 1}</td><td class="l">${fecha(x.fecha)}</td>
-    <td>${x.salida ? '' : `<input data-n="${x.dia}" inputmode="decimal" aria-label="Tarifa de la noche ${x.dia + 1}" value="${num(f.tarifas[x.dia] ?? tarifaBase(f, x.dia).monto)}">${por(1) ? `<br><span class="t2">${por(veces(f))}</span>` : ''}${otras(f).length ? `<br><span class="t2">+ ${otras(f).length} con otra tarifa</span>` : ''}${llevaDos(f, x.dia) ? `<br><span class="t2">${f.suma ? '+ ' + n2(f.tarifa2) + por(veces2(f)) : 'Segunda tarifa'}</span>` : ''}`}</td>
-    ${f.paquete ? `<td>${x.salida ? '' : `<input data-d="${x.dia}" inputmode="decimal" aria-label="Desayuno por persona de la noche ${x.dia + 1}" value="${num(des(x.dia))}">`}</td>` : ''}
+    ${f.habs ? '' : `<td>${x.salida ? '' : `<input data-n="${x.dia}" inputmode="decimal" aria-label="Tarifa de la noche ${x.dia + 1}" value="${num(f.tarifas[x.dia] ?? tarifaBase(f, x.dia).monto)}">${por(1) ? `<br><span class="t2">${por(veces(f))}</span>` : ''}${otras(f).length ? `<br><span class="t2">+ ${otras(f).length} con otra tarifa</span>` : ''}${llevaDos(f, x.dia) ? `<br><span class="t2">${f.suma ? '+ ' + n2(f.tarifa2) + por(veces2(f)) : 'Segunda tarifa'}</span>` : ''}`}</td>`}
+    ${conDes ? `<td>${x.salida || (uno && x.dia >= nochesHab(uno)) ? '' : `<input data-d="${x.dia}" inputmode="decimal" aria-label="Desayuno por persona de la noche ${x.dia + 1}" value="${num(des(x.dia))}">`}</td>` : ''}
     <td>${n2(x.netos.habitacion)}</td><td>${n2(x.netos.desayuno)}</td><td>${n2(x.netos.upgrade)}</td><td>${n2(cons(x))}</td><td>${n2(x.neto)}</td><td>${n2(x.vat)}</td><td>${n2(x.isr)}</td><td><b>${n2(x.total)}</b></td>
     <td>${n2(x.anterior)}</td><td>${n2(x.pagos)}</td><td class="${x.saldo > 0 ? 'due' : 'ok'}">${n2(x.saldo)}</td>
     <td class="noprint">${x.saldo > 0 && r.saldo > 0 ? `<button class="sm" data-a="liquidar" data-d="${x.dia}" aria-label="Liquidar hasta ${x.salida ? 'la salida' : 'la noche ' + (x.dia + 1)}">Liquidar</button>` : ''}</td></tr>`;
   const movs = [...f.movs].sort((p, q) => p.dia - q.dia);
   $('#ft').innerHTML = `<div class="stats"><div><span class="mut">Total de la estancia</span><br><span class="big">${$$(r.total)}</span></div><div><span class="mut">Pagado</span><br><span class="big">${$$(r.pagos)}</span></div><div><span class="mut">${r.saldo < 0 ? 'Saldo a favor' : 'Saldo pendiente'}</span><br><span class="big ${r.saldo > 0 ? 'due' : 'ok'}">${$$(Math.abs(r.saldo))}</span></div></div>
-    <div class="scroll" tabindex="0" role="region" aria-label="Desglose por noche"><table class="nt"><thead><tr><th>Noche</th><th class="l">Fecha</th><th>Tarifa<br>capturada</th>${f.paquete ? '<th>Desayuno<br>por persona</th>' : ''}<th>Habitación<br>sin imp.</th><th>Desayuno<br>${f.paquete && !otras(f).some(e => e.paquete) ? `× ${f.personas} sin imp.` : 'sin imp.'}</th><th>Upgrade<br>sin imp.</th><th>Consumos<br>sin imp.</th><th>Subtotal</th><th>IVA<br>${a.vat} %</th><th>ISH<br>${a.isr} %</th><th>Total<br>del día</th><th>Saldo<br>anterior</th><th>Pagos</th><th>Saldo<br>acumulado</th><th class="noprint"><span hidden>Acción</span></th></tr></thead>
-    <tbody>${r.filas.map(fila).join('')}</tbody><tfoot><tr><td>Total</td><td></td><td></td>${f.paquete ? '<td></td>' : ''}<td>${n2(r.netos.habitacion)}</td><td>${n2(r.netos.desayuno)}</td><td>${n2(r.netos.upgrade)}</td><td>${n2(cons(r))}</td><td>${n2(r.neto)}</td><td>${n2(r.vat)}</td><td>${n2(r.isr)}</td><td>${n2(r.total)}</td><td></td><td>${n2(r.pagos)}</td><td>${n2(r.saldo)}</td><td class="noprint"></td></tr></tfoot></table></div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Desglose por noche"><table class="nt"><thead><tr><th>Noche</th><th class="l">Fecha</th>${f.habs ? '' : '<th>Tarifa<br>capturada</th>'}${conDes ? '<th>Desayuno<br>por persona</th>' : ''}<th>Habitación<br>sin imp.</th><th>Desayuno<br>${!f.habs && f.paquete && !otras(f).some(e => e.paquete) ? `× ${f.personas} sin imp.` : 'sin imp.'}</th><th>Upgrade<br>sin imp.</th><th>Consumos<br>sin imp.</th><th>Subtotal</th><th>IVA<br>${a.vat} %</th><th>ISH<br>${a.isr} %</th><th>Total<br>del día</th><th>Saldo<br>anterior</th><th>Pagos</th><th>Saldo<br>acumulado</th><th class="noprint"><span hidden>Acción</span></th></tr></thead>
+    <tbody>${r.filas.map(fila).join('')}</tbody><tfoot><tr><td>Total</td><td></td>${f.habs ? '' : '<td></td>'}${conDes ? '<td></td>' : ''}<td>${n2(r.netos.habitacion)}</td><td>${n2(r.netos.desayuno)}</td><td>${n2(r.netos.upgrade)}</td><td>${n2(cons(r))}</td><td>${n2(r.neto)}</td><td>${n2(r.vat)}</td><td>${n2(r.isr)}</td><td>${n2(r.total)}</td><td></td><td>${n2(r.pagos)}</td><td>${n2(r.saldo)}</td><td class="noprint"></td></tr></tfoot></table></div>
     <p class="err" role="alert"></p>
     ${f.multi ? `<p class="mut">Este folio ampara ${habitaciones(f)} ${habitaciones(f) === 1 ? 'habitación' : 'habitaciones'}. ${f.porHab ? 'Cada tarifa se multiplica por sus habitaciones.' : 'La tarifa principal es el total de las habitaciones que la comparten.'}</p>` : ''}
-    <h3>Consumos y pagos</h3>${movs.length ? `<div class="scroll"><table><thead><tr><th>Día</th><th class="l">Concepto</th><th class="l">Nota</th><th>Importe</th><th class="l">Captura</th><th class="noprint"></th></tr></thead><tbody>${movs.map(m => `<tr><td>${m.dia === f.noches ? 'Salida' : 'Noche ' + (m.dia + 1)}</td><td class="l">${esPago(m) ? 'Pago del huésped' : CARGOS[m.tipo]}</td><td class="l">${esc(m.nota)}</td><td>${esPago(m) ? '−' : ''}${$$(m.monto)}</td><td class="l mut">${esPago(m) ? '' : m.incluye ? 'Con impuestos' : 'Antes de impuestos'}</td><td class="noprint"><button class="sm del" data-a="quitar" data-id="${m.id}" aria-label="Quitar ${esPago(m) ? 'pago' : CARGOS[m.tipo]} de ${$$(m.monto)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">Sin consumos ni pagos.</p>'}
+    <h3>Consumos y pagos</h3>${movs.length ? `<div class="scroll"><table><thead><tr><th>Día</th><th class="l">Concepto</th><th class="l">Nota</th><th>Importe</th><th class="l">Captura</th><th class="noprint"></th></tr></thead><tbody>${movs.map(m => `<tr><td>${m.dia === f.noches ? 'Salida' : 'Noche ' + (m.dia + 1)}</td><td class="l">${esPago(m) ? 'Pago del huésped' : CARGOS[m.tipo]}</td><td class="l">${esc(m.nota)}</td><td>${esPago(m) ? '−' : ''}${$$(m.monto)}${m.cant > 1 ? `<br><span class="t2">${m.cant} × ${$$(m.monto / m.cant)}</span>` : ''}</td><td class="l mut">${esPago(m) ? '' : m.incluye ? 'Con impuestos' : 'Antes de impuestos'}</td><td class="noprint"><button class="sm del" data-a="quitar" data-id="${m.id}" aria-label="Quitar ${esPago(m) ? 'pago' : CARGOS[m.tipo]} de ${$$(m.monto)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">Sin consumos ni pagos.</p>'}
     <div class="row noprint" style="margin-top:18px"><button data-a="print">Imprimir o guardar PDF</button><button data-a="csv">Descargar CSV</button><button class="del" data-a="borrar">Eliminar folio</button></div>`;
 }
 
@@ -388,7 +507,8 @@ const csv = (n, filas) => bajar(n, '\ufeff' + filas.map(f => f.map(celda).join('
 function csvFolio(f){
   const r = calcularFolio(f, bd.ajustes), ks = Object.keys(CONCEPTOS);
   const linea = x => [...ks.map(k => x.netos[k] || 0), x.neto, x.vat, x.isr, x.total];
-  csv(`folio-${f.hab.replace(/[^\w-]/g, '') || 'sin-habitacion'}-${f.llegada}.csv`, [['Habitación', numerosHab(f), 'Huésped', f.huesped, 'Habitaciones amparadas', String(habitaciones(f))],
+  csv(`folio-${numerosHab(f).replace(/, /g, '-').replace(/[^\w-]/g, '') || 'sin-habitacion'}-${f.llegada}.csv`, [['Habitación', numerosHab(f), 'Huésped', f.huesped, 'Habitaciones amparadas', String(habitaciones(f))],
+    ...(f.habs || []).map((h, i) => { const t = totalHab(h, f.incluye, bd.ajustes); return [`Habitación ${i + 1}`, h.hab, 'Noches', String(nochesHab(h)), 'Suma antes de impuestos', t.neto, 'IVA', t.vat, 'ISH', t.isr, 'Total', t.total]; }),
     ...otras(f).map(e => ['Habitación con otra tarifa', e.hab, 'Tarifa por noche', e.tarifa, e.incluye ? 'Con impuestos' : 'Antes de impuestos', 'Desayuno por noche', e.paquete ? e.desayuno * e.personas : 0]),
     ['Noche', 'Fecha', ...ks.map(k => CONCEPTOS[k] + ' sin impuestos'), 'Subtotal', 'IVA', 'ISH', 'Total del día', 'Saldo anterior', 'Pagos', 'Saldo acumulado'],
     ...r.filas.map(x => [x.salida ? 'Salida' : String(x.dia + 1), x.fecha, ...linea(x), x.anterior, x.pagos, x.saldo]), ['Total', '', ...linea(r), '', r.pagos, r.saldo]]);
@@ -396,31 +516,26 @@ function csvFolio(f){
 
 /* ---------- Eventos ---------- */
 function crear(d){
-  const f = {id:nid(), hab:'', huesped:'', llegada:hoy(), noches:1, tarifa:0, incluye:true, paquete:false, desayuno:0, personas:1, multi:false, cuartos:1, cuartos2:1, porHab:true, extras:[], dos:false, tarifa2:0, incluye2:true, suma:false, desde:2, hasta:null, tarifas:{}, desayunos:{}, movs:[], ...d};
-  bd.folios.unshift(f); actual = f.id; movDia = null; tab = 'folios'; guardar(); pintar(); $('#ff [data-k=hab]').focus();
-}
-// La calculadora y el folio comparten el formulario de habitaciones.
-const dueno = b => b.closest('#cf') ? calc : folio();
-function cambiarOtras(o, enfocar){
-  $('[data-extras]').innerHTML = filasOtras(o);
-  if(o === calc) rCalc(); else { guardar(); rTabla(); rLista(); }
-  enfocar?.();
+  const f = {id:nid(), habs:[{hab:'', tarifas:[{monto:0, noches:1}], des:false, desMonto:0, personas:1, desNoche:{}}], hab:'', huesped:'', llegada:hoy(), noches:1, tarifa:0, incluye:bd.incluye, paquete:false, desayuno:0, personas:1, multi:false, cuartos:1, cuartos2:1, porHab:true, extras:[], dos:false, tarifa2:0, incluye2:true, suma:false, desde:2, hasta:null, tarifas:{}, desayunos:{}, movs:[], ...d};
+  bd.folios.unshift(f); actual = f.id; movDia = null; tab = 'folios'; guardar(); pintar(); $('#ff [data-f="h0.hab"]').focus();
 }
 const acciones = {
-  otra(b){
-    const o = dueno(b), t = o === calc;
-    if(o.extras.length >= 50) return;
-    // Parte del desayuno de la tarifa principal; la tarifa se deja vacía porque es distinta.
-    o.extras.push({hab:'', tarifa:t ? '' : 0, incluye:o.incluye, paquete:o.paquete, desayuno:o.desayuno, personas:t ? '1' : 1});
-    cambiarOtras(o, () => $(`[data-x="${o.extras.length - 1}"][data-xk=hab]`).focus());
+  otra(){
+    const f = folio();
+    if(f.extras.length >= 50) return;
+    f.extras.push({hab:'', tarifa:0, incluye:f.incluye, paquete:f.paquete, desayuno:f.desayuno, personas:1});
+    acciones.verOtras(); $(`[data-x="${f.extras.length - 1}"][data-xk=hab]`).focus();
   },
-  quitarOtra(b){ const o = dueno(b); o.extras.splice(+b.dataset.i, 1); cambiarOtras(o, () => $('[data-a=otra]').focus()); },
+  quitarOtra(b){ folio().extras.splice(+b.dataset.i, 1); acciones.verOtras(); $('[data-a=otra]').focus(); },
+  verOtras(){ $('[data-extras]').innerHTML = filasOtras(folio()); guardar(); rTabla(); rLista(); },
+  limpiar(){ calc = nuevaReserva(); vCalc(); $('#cf [data-f]').focus(); },
+  masTarifa(b){ const o = duenoRes(b), h = o.habs[b.dataset.h]; h.tarifas.push({monto:'', noches:'1'}); redibujar(o, `[data-f="h${b.dataset.h}.t${h.tarifas.length - 1}.monto"]`); },
+  menosTarifa(b){ const o = duenoRes(b); o.habs[b.dataset.h].tarifas.splice(+b.dataset.t, 1); redibujar(o, `[data-a=masTarifa][data-h="${b.dataset.h}"]`); },
+  masConsumo(b){ const o = duenoRes(b), h = o.habs[b.dataset.h]; h.consumos.push(nuevoConsumo()); redibujar(o, `[data-f="h${b.dataset.h}.c${h.consumos.length - 1}.monto"]`); },
+  menosConsumo(b){ const o = duenoRes(b); o.habs[b.dataset.h].consumos.splice(+b.dataset.c, 1); redibujar(o, `[data-a=masConsumo][data-h="${b.dataset.h}"]`); },
+  copiarHab(b){ const o = duenoRes(b), i = b.dataset.h, {hab, consume, consumos} = o.habs[i]; o.habs[i] = {...copia(o.habs[0]), hab, consume, consumos}; redibujar(o, `[data-a=copiarHab][data-h="${i}"]`); },
   nuevo:() => crear({}),
-  aFolio(){
-    const {v, ok} = leerCalc();
-    if(!ok){ $('#cf .err').textContent = 'Completa la tarifa y los datos marcados para crear el folio.'; return; }
-    crear(v);
-  },
+  aFolio(){ const l = leerReserva(calc); if(l.ok) crear({habs:copia(l.habs).map(({consumos, ...h}) => h), movs:movsConsumo(l.habs), incluye:calc.incluye, noches:Math.max(...l.habs.map(nochesHab))}); },
   abrir(b){ actual = b.dataset.id; movDia = null; vFolios(); $(`[data-id="${actual}"]`).focus(); },
   liquidar(b){
     const f = folio(), dia = +b.dataset.d, r = calcularFolio(f, bd.ajustes);
@@ -443,25 +558,24 @@ document.addEventListener('click', e => {
 const valor = t => t.type === 'checkbox' ? t.checked : t.tagName === 'SELECT' ? t.value === '1' : t.value;
 main.addEventListener('input', e => {
   const t = e.target, k = t.dataset.k;
+  if(t.dataset.f) cambiarReserva(t);
   if(k === 'paquete') $('[data-paq]').hidden = !t.checked;
   if(k === 'multi') document.querySelectorAll('[data-multi]').forEach(x => x.hidden = !t.checked);
   if(t.dataset.xk) editarOtra(t);
   if(k === 'dos') $('[data-dos]').hidden = !t.checked;
   if(k === 'suma'){
     // Punto de partida habitual: sumar en todas las noches, o cambiar de tarifa a partir de la segunda.
-    const o = t.closest('#cf') ? calc : folio(), d = t.value === '1' ? 1 : 2, texto = o === calc;
-    o.desde = texto ? String(d) : d; o.hasta = texto ? '' : null;
+    const o = folio(), d = t.value === '1' ? 1 : 2;
+    o.desde = d; o.hasta = null;
     $('[data-k=desde]').value = d; $('[data-k=hasta]').value = '';
   }
-  if(k && t.closest('#cf')){ calc[k] = valor(t); rCalc(); }
   if(k && t.closest('#ff')) editarFolio(t, k);
   if(t.dataset.m === 'dia') movDia = +t.value;
   if(t.dataset.m === 'tipo') document.querySelectorAll('[data-solo-cargo]').forEach(x => x.hidden = t.value === 'pago');
 });
 function editarOtra(t){
-  const o = dueno(t), e = o.extras[t.dataset.x], k = t.dataset.xk; let v = valor(t), err = '';
+  const e = folio().extras[t.dataset.x], k = t.dataset.xk; let v = valor(t), err = '';
   if(k === 'paquete') t.closest('fieldset').querySelector('[data-xpaq]').hidden = !v;
-  if(o === calc){ e[k] = v; rCalc(); return; }
   if(k === 'tarifa' || k === 'desayuno'){ v = aCentavos(v); if(v === null) err = ERR.importe; }
   if(k === 'personas'){ v = entero(v, 1, 50); if(v === null) err = ERR.personas; }
   t.setAttribute('aria-invalid', !!err); $('#ff .err').textContent = err ? err + ' Se conserva el valor anterior.' : '';
@@ -490,12 +604,13 @@ main.addEventListener('change', e => {
   const t = e.target;
   const col = t.tagName !== 'INPUT' ? null : t.dataset.n !== undefined ? 'n' : t.dataset.d !== undefined ? 'd' : null;
   if(col){
-    const f = folio(), v = aCentavos(t.value), i = +t.dataset[col], [porNoche, general] = col === 'n' ? ['tarifas', tarifaBase(f, i).monto] : ['desayunos', f.desayuno];
+    const f = folio(), v = aCentavos(t.value), i = +t.dataset[col], uno = f.habs && unicaDes(f);
+    const [cambios, general] = uno ? [uno.desNoche, uno.desMonto] : col === 'n' ? [f.tarifas, tarifaBase(f, i).monto] : [f.desayunos, f.desayuno];
     if(v === null){ t.setAttribute('aria-invalid', true); $('#ft .err').textContent = 'Importe no válido. Escribe solo números, por ejemplo 1500.00.'; return; }
-    if(v === general) delete f[porNoche][i]; else f[porNoche][i] = v;
+    if(v === general) delete cambios[i]; else cambios[i] = v;
     guardar();
     // Se repinta después de que el foco pase al siguiente control, para no perderlo.
-    setTimeout(() => { if(!$('#ft')) return; const {tagName, dataset:{n, d}} = document.activeElement; rTabla(); rLista();
+    setTimeout(() => { if(!$('#ft')) return; const {tagName, dataset:{n, d}} = document.activeElement; rTabla(); rLista(); if(uno) verReserva(borr, $('#ff'));
       (n !== undefined ? $(`input[data-n="${n}"]`) : d !== undefined ? $(`${tagName.toLowerCase()}[data-d="${d}"]`) : null)?.focus(); }, 0);
   }
   if(t.dataset.isr){ bd.ajustes.conIsr[t.dataset.isr] = t.checked; guardar(); }
@@ -516,15 +631,18 @@ main.addEventListener('submit', e => {
   q('monto').setAttribute('aria-invalid', !monto);
   $('#fm .err').textContent = monto ? '' : 'Escribe un importe mayor que cero, por ejemplo 350.00.';
   if(!monto){ q('monto').focus(); return; }
+  const cant = tipo === 'pago' ? 1 : entero(q('cant').value, 1, 999);
+  q('cant').setAttribute('aria-invalid', cant === null);
+  if(cant === null || monto * cant > 1e11){ $('#fm .err').textContent = cant === null ? 'La cantidad va de 1 a 999.' : 'El importe es demasiado grande.'; q('cant').focus(); return; }
   const fin = tipo !== 'pago' && q('repetir').checked ? Math.max(dia, f.noches - 1) : dia;
-  for(let d = dia; d <= fin; d++) f.movs.push({id:nid(), dia:d, tipo, monto, incluye:tipo !== 'pago' && valor(q('incluye')), nota:q('nota').value.trim()});
-  guardar(); q('monto').value = q('nota').value = ''; q('repetir').checked = false; rTabla(); rLista(); q('monto').focus();
+  for(let d = dia; d <= fin; d++) f.movs.push({id:nid(), dia:d, tipo, monto:monto * cant, cant, incluye:tipo !== 'pago' && valor(q('incluye')), nota:q('nota').value.trim()});
+  guardar(); q('monto').value = q('nota').value = ''; q('cant').value = '1'; q('repetir').checked = false; rTabla(); rLista(); q('monto').focus();
 });
 function pintar(){
   document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   ({calc:vCalc, folios:vFolios, ajustes:vAjustes})[tab]();
 }
-tema(); pintar();
+calc.incluye = bd.incluye; tema(); pintar();
 // Publicada en la web, la app se puede instalar y abrir sin conexión. Como archivo local no hace falta.
 if(location.protocol !== 'file:' && 'serviceWorker' in navigator){
   document.head.append(Object.assign(document.createElement('link'), {rel:'manifest', href:'manifest.webmanifest'}), Object.assign(document.createElement('link'), {rel:'apple-touch-icon', href:'icono-192.png'}));

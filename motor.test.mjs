@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
 const codigo = html.match(/<script id="motor">([\s\S]*?)<\/script>/)[1]
-const { aCentavos, desglosar, calcularFolio, desayunoFuera, AJUSTES } = new Function(`${codigo}; return { aCentavos, desglosar, calcularFolio, desayunoFuera, AJUSTES }`)()
+const { aCentavos, desglosar, calcularFolio, desayunoFuera, totalHab, AJUSTES } = new Function(`${codigo}; return { aCentavos, desglosar, calcularFolio, desayunoFuera, totalHab, AJUSTES }`)()
 const hab = (monto, incluye) => ({ concepto: 'habitacion', monto, incluye })
 const nums = ({ neto, vat, isr, total }) => [neto, vat, isr, total]
 const folio = (d) => ({ llegada: '2026-12-30', noches: 3, tarifa: 100000, incluye: false, paquete: false, desayuno: 0, personas: 1, tarifas: {}, movs: [], ...d })
@@ -109,4 +109,40 @@ test('habitaciones con tarifa propia y desayuno opcional', () => {
   assert.equal(r.filas[0].netos.habitacion, 450000)
   assert.equal(r.saldo, 1363608)
   assert.equal(calcularFolio(folio({ ...f, multi: false }), AJUSTES).filas[0].total, 162840)
+})
+
+// Reserva por habitaciones
+const cuarto = (tarifas, d = {}) => ({ hab: '', tarifas: tarifas.map(([monto, noches]) => ({ monto, noches })), des: false, desMonto: 0, personas: 1, desNoche: {}, ...d })
+const reserva = (habs, d = {}) => ({ habs, incluye: false, noches: Math.max(...habs.map((h) => h.tarifas.reduce((s, x) => s + x.noches, 0))), llegada: '2026-12-30', movs: [], ...d })
+test('por habitación: varias tarifas, una tras otra, y desayuno cada noche', () => {
+  const h = cuarto([[100000, 2], [150000, 1], [200000, 1]], { des: true, desMonto: 38000, personas: 2 })
+  const r = calcularFolio(reserva([h]), AJUSTES)
+  // Cada noche: (renta + 2 x 380) x 1.18
+  assert.deepEqual(r.filas.map((x) => x.total), [207680, 207680, 266680, 325680])
+  assert.equal(totalHab(h, false, AJUSTES).total, r.total)
+})
+test('por habitación: varias habitaciones con noches distintas y saldo acumulado', () => {
+  const habs = [cuarto([[100000, 1]], { des: true, desMonto: 38000 }), cuarto([[150000, 2]])]
+  const r = calcularFolio(reserva(habs, { movs: [{ dia: 0, tipo: 'enxebre', monto: 10000, incluye: false }, { dia: 0, tipo: 'pago', monto: 351640 }] }), AJUSTES)
+  assert.deepEqual(r.filas.map((x) => [x.total, x.saldo]), [[351640, 0], [177000, 177000]])
+})
+test('por habitación: tarifa con impuestos y desayuno distinto una noche', () => {
+  const h = cuarto([[200000, 2]], { des: true, desMonto: 38000, desNoche: { 1: 44900 } })
+  assert.deepEqual(calcularFolio(reserva([h], { incluye: true }), AJUSTES).filas.map((x) => x.total), [244840, 252982])
+})
+test('por habitación: la suma de habitaciones es siempre el total de la reserva', () => {
+  for (let i = 0; i < 3000; i++) {
+    const habs = [1, 2, 3].map((k) => cuarto([[(i * 7919 * k) % 500000, 1 + (i % 3)], [(i * 104729 * k) % 500000, k]], { des: (i + k) % 2 === 0, desMonto: 38000 + ((i * k) % 6901), personas: k }))
+    for (const incluye of [true, false]) assert.equal(habs.reduce((s, h) => s + totalHab(h, incluye, AJUSTES).total, 0), calcularFolio(reserva(habs, { incluye }), AJUSTES).total)
+  }
+})
+test('por habitación: consumos de restaurante por cantidad, y la suma cuadra con el total', () => {
+  const con = cuarto([[100000, 2]], { des: true, desMonto: 38000, consumos: [{ monto: 35000, cant: 2, noche: 1 }] })
+  // 2 x (1000 + 380) + 2 x 350 = 3460 antes de impuestos, x 1.18
+  assert.deepEqual(nums(totalHab(con, false, AJUSTES)), [346000, 55360, 6920, 408280])
+  for (let i = 1; i < 2000; i++) {
+    const habs = [1, 2].map((k) => cuarto([[i * 97, 2]], { consumos: [{ monto: i * 31 * k, cant: k, noche: 1 }, { monto: i * 13, cant: 1, noche: 2 }] }))
+    const movs = habs.flatMap((h) => h.consumos.map((c) => ({ dia: c.noche - 1, tipo: 'enxebre', monto: c.monto * c.cant, incluye: false })))
+    assert.equal(habs.reduce((s, h) => s + totalHab(h, false, AJUSTES).total, 0), calcularFolio(reserva(habs, { movs }), AJUSTES).total)
+  }
 })

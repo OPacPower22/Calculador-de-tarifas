@@ -9,7 +9,7 @@ Desde Chrome o Edge se puede instalar con el icono de la barra de direcciones y 
 - **Calculadora:** desglosa una tarifa en importe sin impuestos, IVA (16 %) e ISH (2 %), con o sin desayuno bufet.
 - **Folios:** renta, desayuno, consumos, upgrade y pagos por noche. El saldo no liquidado pasa al día siguiente.
 - **Segunda tarifa:** en las noches que indiques, sustituye a la primera o se suma a ella. Cada tarifa puede capturarse antes o con impuestos.
-- **Varias habitaciones:** un folio puede amparar el pago de más de una. La tarifa se captura por habitación o como total de todas; el desayuno se cobra por personas, sin multiplicarse por habitaciones.
+- **Varias habitaciones:** un folio puede amparar el pago de más de una. Las que comparten la tarifa principal se indican con un número; las que tienen otra tarifa se agregan una por una, con su propio desayuno si aplica. El desayuno se cobra por personas, sin multiplicarse por habitaciones.
 - **Desayuno bufet:** el precio por persona se escribe a mano y puede cambiar cada noche. La app avisa, sin bloquear, si sale del rango de 380 a 449 antes de impuestos.
 - **Ajustes:** tasas, conceptos que pagan ISH y respaldo.
 
